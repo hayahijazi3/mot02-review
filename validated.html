@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Validated Animation Pools</title>
+<style>
+  body { font-family: sans-serif; background: #1a1a1a; color: #eee; padding: 20px; max-width: 1100px; margin: 0 auto; }
+  h1 { text-align: center; margin-bottom: 4px; }
+  .subtitle { text-align: center; color: #888; font-size: 14px; margin-bottom: 20px; }
+  a.back { display: block; text-align: center; color: #ffd43b; font-size: 13px; margin-bottom: 12px; }
+
+  .connect-bar { text-align: center; margin: 12px 0; padding: 10px; background: #2a2a2a; border-radius: 10px; }
+  .connect-bar input { padding: 7px 10px; font-size: 13px; border-radius: 6px; border: 1px solid #555; background: #333; color: #eee; width: 200px; text-align: center; }
+  .connect-bar button { padding: 7px 14px; font-size: 13px; border-radius: 6px; border: none; cursor: pointer; margin-left: 6px; font-weight: 600; }
+  .connect-bar .conn-btn { background: #ffd43b; color: #000; }
+  .connect-bar .reset-btn { background: #555; color: #eee; }
+  #jibo-status { font-size: 12px; margin-top: 4px; color: #888; }
+
+  .search-bar { text-align: center; margin: 16px 0; }
+  .search-bar input { padding: 8px 16px; font-size: 14px; border-radius: 8px; border: 1px solid #555; background: #2a2a2a; color: #eee; width: 300px; }
+
+  .section { margin-top: 28px; }
+  .section h2 { font-size: 18px; margin-bottom: 4px; border-bottom: 2px solid #333; padding-bottom: 6px; }
+
+  .pool { margin-bottom: 20px; }
+  .pool-label { color: #ffd43b; font-size: 14px; font-weight: 700; margin: 16px 0 4px; }
+  .pool-desc { color: #666; font-size: 11px; margin-bottom: 8px; }
+  .pool-count { color: #888; font-weight: 400; font-size: 12px; }
+
+  .anim-btn {
+    display: inline-block; padding: 7px 12px; margin: 3px; border-radius: 6px;
+    font-size: 12px; font-family: monospace; cursor: pointer; border: none;
+    transition: all 0.15s;
+  }
+  .anim-btn.body { background: #69db7c; color: #000; }
+  .anim-btn.body:hover { background: #51cf66; }
+  .anim-btn.emoji { background: #ffd43b; color: #000; }
+  .anim-btn.emoji:hover { background: #fcc419; }
+  .anim-btn.playing { background: #748ffc !important; color: #fff; transform: scale(1.05); }
+  .hidden { display: none !important; }
+
+  .stats { text-align: center; color: #888; font-size: 13px; margin: 12px 0; }
+</style>
+</head>
+<body>
+
+<a class="back" href="index.html">← Back to Full Review</a>
+<h1>Validated Animation Pools</h1>
+<p class="subtitle">Only the approved animations. Click to test on Jibo.</p>
+
+<div class="connect-bar">
+  <input id="jibo-host" type="text" placeholder="Jibo IP" value="192.168.101.183" />
+  <button class="conn-btn" onclick="connectJibo()">Connect</button>
+  <button class="reset-btn" onclick="playAnim('default')">Reset Pose</button>
+  <div id="jibo-status">Click Connect to play animations on Jibo</div>
+</div>
+
+<div class="search-bar">
+  <input id="search" type="text" placeholder="Search animations..." oninput="filterAnims()" />
+</div>
+
+<div id="stats" class="stats"></div>
+<div id="content"></div>
+
+<script>
+var POOLS = {
+  praising: { desc: 'Victory, achievement, pride, accomplishment', anims: ['confident_01','confident_02','confident_03','confident_04','confident_05','success_01','success_02'] },
+  excited: { desc: 'Pure joy, celebration, hope returning', anims: ['excited_00','excited_01','excited_02','excited_03','excited_04','excited_05','happy_03','happy_04','happy_05','happy_06','happy_07'] },
+  sad: { desc: 'Loss, rejection, things going wrong', anims: ['sad_01','Sad_03','Sad_04','Sad_05','Sad_06'] },
+  thinking: { desc: 'Processing, reflecting, considering', anims: ['Thinking_06','Thinking_02','Thinking_03','Thinking_04','Thinking_05','thinking_00','thinking_07','thinking_08','thinking_10'] },
+  surprised: { desc: 'Genuine unexpected twist', anims: ['surprised_00','surprised_01','surprised_02','surprised_03','surprised_04','surprised_05','surprised_06'] },
+  worried: { desc: 'Fear, anxiety, danger', anims: ['worried_01','worried_02','worried_03','worried_04','scared_00','scared_01','scared_02','scared_03','quiver-01','quiver-02','quiver-03'] },
+  warmth: { desc: 'Love, belonging, tenderness, comfort', anims: ['blush_01','blush_02','blush_03','blush_04','blush_06','content_01'] },
+  affection: { desc: 'Closeness, reunion, bonding', anims: ['affection_01','affection_02','affection_03','affection_04','affection_05','affection_06'] },
+  listening: { desc: 'Paying attention, nods, acknowledgment', anims: ['yep_01','yep_02','yep_03','yep_04','GotIt_02','listen_head_bob_01'] },
+  laughter: { desc: 'Genuinely funny or silly moments', anims: ['laughter_01','laughter_02','laughter_03','laughter_04','laughter_05','laughter_06'] },
+  disgusted: { desc: 'Gross, repulsive (physical or moral)', anims: ['disgusted_01','disgusted_02'] },
+  frustrated: { desc: 'Struggling, things not working, hitting a wall', anims: ['frustrated_00','frustrated_01','frustrated_02'] },
+  confused: { desc: 'Bewilderment, "huh?", not understanding', anims: ['confused_01','confused_02','confused_03','confused_04','dont_understand_01','dont_understand_02','puzzled_01'] },
+  nope: { desc: 'Refusal, denial, "no way"', anims: ['nope_00','nope_01','nope_02','nope_03'] },
+  relieved: { desc: 'Tension releasing, crisis averted', anims: ['relieved_01','relieved_02'] },
+  sorry: { desc: 'Guilt, regret, apologizing', anims: ['sorry_01','sorry_03'] },
+  shy: { desc: 'Embarrassment, bashfulness', anims: ['shy_01','shy_02','embarassed_01','embarassed_02'] },
+  lightbulb: { desc: 'Realization, "aha!" moment, character\'s own idea', anims: ['thinking_lightbulb','thinking_lightbulb_02','thinking_lightbulb_03','thinking_lightbulb_04','thinking_lightbulb_05'] },
+};
+
+var EMOJIS = {
+  Nature: ['tree','flower-daisy','flower-blue','flower-pink','sun','moon','clear-night','rain','rainbow','ocean','mountains','snowflake','lightning','thunder','cloudy','earth'],
+  Animals: ['cat','dog','bird-blue','bird-red','fish','rabbit','sheep','monkey','elephant','turtle','whale','penguin','flamingo','chicken','cow','pig','donkey','alligator','ant','mouse'],
+  Food: ['apple-red','apple-green','cake','burger','pizza','ice-cream','sandwich','sushi','taco','hot-dog','cheese','carrot','watermelon','popcorn','breakfast','dinner','soup','pretzel','chocolate-heart-box'],
+  Objects: ['book','house','car','rocket','star','heart','light-bulb','gift','trophy','umbrella','broken-heart','trash-can','school','music','magic','party','clock','camera','phone','laptop','lock','key','tools','balloon','crown','diamond','ring','pillow','dress','hat','top-hat','purse','socks','mittens'],
+  Activities: ['school-bus','bike','boat','airplane','running','fishing','soccer','basketball','baseball','tennis','golf','bowling','hockey','skiing','snowboard','ice-skate','swimming'],
+  Other: ['exclamation-mark-red','question-mark','checkmark','fire','robot','magnifying-glass','bandaid','firstaid','money','piggy-bank','easel','palette','microphone','guitar','calculator','puzzle-piece','pyramid','present','ramadan'],
+};
+
+var totalBody = 0, totalEmoji = 0;
+
+function render() {
+  var html = '<div class="section"><h2>Body Animations</h2>';
+  Object.keys(POOLS).forEach(function(pool) {
+    var p = POOLS[pool];
+    totalBody += p.anims.length;
+    html += '<div class="pool" data-pool="' + pool + '">';
+    html += '<div class="pool-label">' + pool + ' <span class="pool-count">(' + p.anims.length + ')</span></div>';
+    html += '<div class="pool-desc">' + p.desc + '</div>';
+    p.anims.forEach(function(a) {
+      html += '<button class="anim-btn body" data-name="' + a + '" onclick="playAnim(\'' + a + '\')">' + a + '</button>';
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+
+  html += '<div class="section"><h2>Emoji Display (shown on Jibo\'s screen)</h2>';
+  Object.keys(EMOJIS).forEach(function(cat) {
+    var list = EMOJIS[cat];
+    totalEmoji += list.length;
+    html += '<div class="pool" data-pool="emoji-' + cat + '">';
+    html += '<div class="pool-label">' + cat + ' <span class="pool-count">(' + list.length + ')</span></div>';
+    list.forEach(function(e) {
+      var full = 'emoji-' + e + '-hf-01';
+      html += '<button class="anim-btn emoji" data-name="' + full + '" onclick="playEmoji(\'' + full + '\')">' + e + '</button>';
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+
+  document.getElementById('content').innerHTML = html;
+  document.getElementById('stats').textContent = totalBody + ' body animations · ' + totalEmoji + ' emojis · ' + (totalBody + totalEmoji) + ' total';
+}
+
+function filterAnims() {
+  var q = document.getElementById('search').value.toLowerCase();
+  document.querySelectorAll('.anim-btn').forEach(function(btn) {
+    var name = btn.dataset.name.toLowerCase();
+    var pool = btn.closest('.pool');
+    var poolName = pool ? pool.dataset.pool : '';
+    btn.classList.toggle('hidden', q && !name.includes(q) && !poolName.includes(q));
+  });
+}
+
+// MCP
+var mcpUrl = '', sessionId = null, mcpId = 1;
+function connectJibo() {
+  var host = document.getElementById('jibo-host').value.trim();
+  var statusEl = document.getElementById('jibo-status');
+  statusEl.textContent = 'Connecting to ' + host + '...';
+  statusEl.style.color = '#ffd43b';
+  fetch('http://' + host + ':9010/mcp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: mcpId++, method: 'initialize', params: {} })
+  }).then(function(r) {
+    sessionId = r.headers.get('Mcp-Session-Id');
+    mcpUrl = 'http://' + host + ':9010/mcp';
+    statusEl.textContent = 'Connected to ' + host;
+    statusEl.style.color = '#69db7c';
+  }).catch(function() {
+    statusEl.textContent = 'Failed to connect';
+    statusEl.style.color = '#ff6b6b';
+  });
+}
+
+function playAnim(name) {
+  var statusEl = document.getElementById('jibo-status');
+  if (!sessionId) { statusEl.textContent = 'Not connected — click Connect first'; statusEl.style.color = '#ff6b6b'; return; }
+  document.querySelectorAll('.anim-btn').forEach(function(b) { b.classList.remove('playing'); });
+  var btn = document.querySelector('[data-name="' + name + '"]');
+  if (btn) btn.classList.add('playing');
+  statusEl.textContent = 'Playing: ' + name;
+  statusEl.style.color = '#ffd43b';
+  fetch(mcpUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': sessionId },
+    body: JSON.stringify({ jsonrpc: '2.0', id: mcpId++, method: 'tools/call', params: { name: 'play_motion', arguments: { name: name } } })
+  }).then(function(r) { return r.json(); }).then(function(r) {
+    statusEl.textContent = r.result?.content?.[0]?.text || 'Played: ' + name;
+    statusEl.style.color = '#69db7c';
+    setTimeout(function() { if (btn) btn.classList.remove('playing'); }, 2000);
+  }).catch(function(e) {
+    statusEl.textContent = 'Error: ' + e.message;
+    statusEl.style.color = '#ff6b6b';
+    if (btn) btn.classList.remove('playing');
+  });
+}
+
+function playEmoji(name) {
+  var statusEl = document.getElementById('jibo-status');
+  if (!sessionId) { statusEl.textContent = 'Not connected — click Connect first'; statusEl.style.color = '#ff6b6b'; return; }
+  document.querySelectorAll('.anim-btn').forEach(function(b) { b.classList.remove('playing'); });
+  var btn = document.querySelector('[data-name="' + name + '"]');
+  if (btn) btn.classList.add('playing');
+  statusEl.textContent = 'Displaying: ' + name;
+  statusEl.style.color = '#ffd43b';
+  fetch(mcpUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': sessionId },
+    body: JSON.stringify({ jsonrpc: '2.0', id: mcpId++, method: 'tools/call', params: { name: 'play_motion', arguments: { name: name, category: 'Emoji' } } })
+  }).then(function(r) { return r.json(); }).then(function(r) {
+    statusEl.textContent = r.result?.content?.[0]?.text || 'Displayed: ' + name;
+    statusEl.style.color = '#69db7c';
+    setTimeout(function() { if (btn) btn.classList.remove('playing'); }, 2000);
+  }).catch(function(e) {
+    statusEl.textContent = 'Error: ' + e.message;
+    statusEl.style.color = '#ff6b6b';
+    if (btn) btn.classList.remove('playing');
+  });
+}
+
+render();
+</script>
+</body>
+</html>
